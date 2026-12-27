@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tutor de Bolso — Mannotec</title>
+<meta name="description" content="Foto ou texto da dúvida vira plano de estudo passo a passo, sem entregar só a resposta.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0e4d64">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+:root{--bg:#eff6f8;--card:#fff;--ink:#10262e;--mut:#5c7680;--acc:#0e7ea8;--acc2:#0e4d64;--line:#d3e5ec}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:linear-gradient(135deg,var(--acc2),var(--acc));color:#fff;padding:22px 16px}
+header h1{margin:0;font-size:26px}header p{margin:6px 0 0;opacity:.94;max-width:640px}
+main{max-width:880px;margin:0 auto;padding:16px;display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+label{font-weight:650;display:block;margin:12px 0 6px}label:first-child{margin-top:0}
+input,textarea,select{width:100%;border:1px solid var(--line);border-radius:10px;padding:12px;font:inherit;background:#fff}
+textarea{min-height:100px;resize:vertical}
+.hint{color:var(--mut);font-size:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+button{border:0;border-radius:10px;padding:13px 18px;font:inherit;font-weight:700;cursor:pointer;background:var(--acc);color:#fff}
+button.sec{background:#dff0f6;color:var(--acc2)}
+#foto{max-width:100%;max-height:320px;border-radius:12px;display:none;margin-top:10px}
+pre{white-space:pre-wrap;background:#eef7fa;border:1px solid var(--line);border-radius:10px;padding:14px;font:inherit;line-height:1.55}
+.err{color:#a11;font-weight:650}
+footer{color:var(--mut);text-align:center;padding:8px 16px 28px;font-size:14px}
+</style>
+</head>
+<body>
+<header>
+<h1>Tutor de Bolso</h1>
+<p>Foto ou texto da dúvida e recebes o caminho passo a passo para resolveres tu — aprender, não copiar. A foto fica no teu aparelho.</p>
+</header>
+<main>
+<section class="card">
+<label for="ficheiro">Foto do exercício (opcional)</label>
+<input type="file" id="ficheiro" accept="image/*">
+<img id="foto" alt="Foto da dúvida">
+<label for="disciplina">Disciplina</label>
+<select id="disciplina"><option>Matemática</option><option>Português</option><option>Ciências</option><option>Inglês</option><option>História</option><option>Outra</option></select>
+<label for="nivel">Nível</label>
+<select id="nivel"><option>Ensino básico</option><option>Ensino secundário</option><option>Universidade</option><option>Adulto a reaprender</option></select>
+<label for="duvida">A tua dúvida, com as tuas palavras</label>
+<textarea id="duvida" placeholder="Ex.: Não percebo como resolver 3x + 5 = 20. Onde começo?"></textarea>
+<label for="tentativa">O que já tentaste?</label>
+<textarea id="tentativa" style="min-height:70px" placeholder="Ex.: Passei o 5 para o outro lado e deu 3x = 25, mas acho que está errado."></textarea>
+</section>
+<div class="row">
+<button id="gerar">Montar plano passo a passo</button>
+<button class="sec" id="exemplo">Ver com exemplo</button>
+</div>
+<p class="err" id="erro" role="alert"></p>
+<section class="card" id="resultado" hidden>
+<pre id="plano"></pre>
+<div class="row">
+<button class="sec" data-copy>Copiar plano</button>
+<button class="sec" id="baixar">Descarregar (.md)</button>
+<button class="sec" id="exportar">Exportar dados (JSON)</button>
+<button class="sec" id="importarBtn">Importar dados</button>
+<input type="file" id="importar" accept="application/json" hidden>
+<button class="sec" id="prompt">Copiar prompt para IA</button>
+</div>
+<p class="hint">Com foto: cola o prompt numa IA junto com a foto e ela explica o exercício exato, passo a passo, sem te dar só a resposta.</p>
+</section>
+</main>
+<footer>Um produto <a href="https://github.com/mannotec">Mannotec</a> · Contacto: nascimentodeoliveirawellison@gmail.com</footer>
+<script>
+const $=id=>document.getElementById(id);
+const CAMPOS=["disciplina","nivel","duvida","tentativa"];
+$("ficheiro").onchange=e=>{const f=e.target.files[0];if(!f)return;const img=$("foto");img.src=URL.createObjectURL(f);img.style.display="block";};
+function gerar(){
+  const v={};CAMPOS.forEach(k=>v[k]=$(k).value.trim());
+  if(v.duvida.length<10){$("erro").textContent="Escreve a dúvida com as tuas palavras, mesmo que tenhas foto.";return;}
+  $("erro").textContent="";
+  const numeros=v.duvida.match(/-?\d+(?:[.,]\d+)?/g)||[];
+  $("plano").textContent=
+"PLANO DE ESTUDO — "+v.disciplina+" ("+v.nivel+")\n\n"+
+"A DÚVIDA\n"+v.duvida+"\n\n"+
+(v.tentativa?"O QUE JÁ TENTASTE\n"+v.tentativa+"\n\n":"")+
+"PASSO A PASSO PARA RESOLVERES TU\n"+
+"1. Sublinha o que o exercício pede exatamente (o resultado final que procuras).\n"+
+(numeros.length?"2. Lista os dados que tens: "+numeros.join(", ")+". Falta algum?\n":"2. Lista os dados que o exercício te dá. Falta algum?\n")+
+"3. Diz em voz alta a regra ou fórmula que liga os dados ao pedido. Se não souberes, é aí que está a dúvida — procura só essa regra.\n"+
+"4. Faz UMA operação de cada vez e escreve cada linha. Não saltes passos.\n"+
+"5. Confere: o resultado faz sentido? Substitui de volta e vê se bate certo.\n"+
+"6. Escreve com as tuas palavras o que aprendeste, em uma frase. É isso que fica.\n\n"+
+"PERGUNTA DE VERIFICAÇÃO\nSe mudares um número do exercício, consegues resolver outra vez sem olhar? Se sim, aprendeste. Se não, volta ao passo 3.";
+  window._prompt="Age como tutor paciente de "+v.disciplina+" ("+v.nivel+"). Vou anexar a foto do exercício. Explica passo a passo com perguntas que me façam pensar, sem entregares logo a resposta final. A minha dúvida: "+v.duvida+(v.tentativa?" Já tentei: "+v.tentativa:"");
+  $("resultado").hidden=false;$("resultado").scrollIntoView({behavior:"smooth"});
+}
+$("gerar").onclick=gerar;
+$("exemplo").onclick=()=>{$("disciplina").value="Matemática";$("nivel").value="Ensino básico";$("duvida").value="Não percebo como resolver 3x + 5 = 20. Onde começo?";$("tentativa").value="Passei o 5 para o outro lado e deu 3x = 25, mas acho que está errado.";gerar();};
+function baixar(nome,texto,tipo){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([texto],{type:tipo}));a.download=nome;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);}
+async function copiar(texto,btn){try{await navigator.clipboard.writeText(texto);const t=btn.textContent;btn.textContent="Copiado ✓";setTimeout(()=>btn.textContent=t,2000);}catch(e){$("erro").textContent="Não consegui copiar automaticamente. Seleciona o texto e copia manualmente.";}}
+document.querySelector("[data-copy]").onclick=e=>copiar($("plano").textContent,e.target);
+$("baixar").onclick=()=>baixar("plano-estudo.md",$("plano").textContent,"text/markdown");
+$("exportar").onclick=()=>{const d={};CAMPOS.forEach(k=>d[k]=$(k).value);baixar("duvida-dados.json",JSON.stringify(d,null,2),"application/json");};
+$("importarBtn").onclick=()=>$("importar").click();
+$("importar").onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());CAMPOS.forEach(k=>{if(d[k]!=null)$(k).value=d[k];});gerar();}catch(_){$("erro").textContent="Ficheiro inválido. Importa um JSON exportado por esta ferramenta.";}};
+$("prompt").onclick=e=>copiar(window._prompt||"",e.target);
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
