@@ -64,6 +64,20 @@ footer{color:var(--mut);text-align:center;padding:8px 16px 28px;font-size:14px}
 </div>
 <p class="hint">Com foto: cola o prompt numa IA junto com a foto e ela explica o exercício exato, passo a passo, sem te dar só a resposta.</p>
 </section>
+
+<section class="card" id="iaCard">
+<h2 style="margin-top:0">IA de verdade</h2>
+<p class="hint">Usa a tua chave gratuita do Groq, guardada só neste aparelho e partilhada pelas apps Mannotec. Sem chave, o núcleo local continua a funcionar. Cria a chave em <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a> — nunca a partilhes.</p>
+<label for="iaChave">Chave Groq (gsk_…)</label>
+<input id="iaChave" type="password" autocomplete="off" placeholder="Cola a tua chave uma vez">
+<div class="row" style="margin-top:12px">
+<button id="iaGuardar" class="sec">Guardar chave neste aparelho</button>
+<button id="iaBotao">Explicar com IA (lê a foto)</button>
+</div>
+<p class="err" id="iaErro" role="alert"></p>
+<pre id="iaResultado" hidden></pre>
+<div class="row"><button class="sec" id="iaCopiar" hidden>Copiar resultado da IA</button></div>
+</section>
 </main>
 <footer>Um produto <a href="https://github.com/mannotec">Mannotec</a> · Contacto: nascimentodeoliveirawellison@gmail.com</footer>
 <script>
@@ -101,6 +115,64 @@ $("importarBtn").onclick=()=>$("importar").click();
 $("importar").onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());CAMPOS.forEach(k=>{if(d[k]!=null)$(k).value=d[k];});gerar();}catch(_){$("erro").textContent="Ficheiro inválido. Importa um JSON exportado por esta ferramenta.";}};
 $("prompt").onclick=e=>copiar(window._prompt||"",e.target);
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
+</script>
+<script>
+window.mannotecTarefaIA=async()=>{
+  const img=await mannotecIA.fotoDataUrl("ficheiro");
+  const duvida=(document.getElementById("duvida")||{}).value||"".trim();
+  if(!duvida&&!img)throw new Error("Escreve a dúvida ou carrega a foto do exercício.");
+  return mannotecIA.groq("És um tutor paciente. Disciplina: "+(document.getElementById("disciplina")||{}).value||""+"\nNível: "+(document.getElementById("nivel")||{}).value||""+"\nDúvida: "+duvida+"\nO que já tentei: "+(document.getElementById("tentativa")||{}).value||""+"\n\nExplica passo a passo em português simples, ensinando o raciocínio (não só a resposta). Se houver foto, lê o exercício dela e diz o que leste. Termina com uma pergunta de verificação semelhante para eu praticar e a resposta escondida no fim.",img);
+};
+</script>
+
+<script>
+(function(){
+const $i=id=>document.getElementById(id);
+const chaveGuardada=localStorage.getItem("mannotec_groq_key")||"";
+if(chaveGuardada)$i("iaChave").value=chaveGuardada;
+$i("iaGuardar").onclick=()=>{
+  const k=$i("iaChave").value.trim();
+  if(!k){$i("iaErro").textContent="Cola primeiro a chave.";return;}
+  localStorage.setItem("mannotec_groq_key",k);
+  $i("iaErro").textContent="";$i("iaGuardar").textContent="Chave guardada ✓";
+  setTimeout(()=>$i("iaGuardar").textContent="Guardar chave neste aparelho",2000);
+};
+async function groq(prompt,imagemDataUrl){
+  const k=($i("iaChave").value.trim()||localStorage.getItem("mannotec_groq_key")||"");
+  if(!k)throw new Error("Falta a chave Groq. Cria uma gratuita em console.groq.com/keys e cola-a acima — fica só neste aparelho.");
+  localStorage.setItem("mannotec_groq_key",k);
+  const conteudo=imagemDataUrl?[{type:"text",text:prompt},{type:"image_url",image_url:{url:imagemDataUrl}}]:prompt;
+  const r=await fetch("https://api.groq.com/openai/v1/chat/completions",{
+    method:"POST",
+    headers:{"Content-Type":"application/json","Authorization":"Bearer "+k},
+    body:JSON.stringify({model:imagemDataUrl?"qwen/qwen3.8-27b":"openai/gpt-oss-120b",
+      messages:[{role:"system",content:"Responde em português. Nunca inventes factos, preços, datas ou qualificações: usa só os dados fornecidos e assinala o que falta."},
+                {role:"user",content:conteudo}],temperature:0.4})
+  });
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error("Groq respondeu "+r.status+": "+((d.error&&d.error.message)||"erro desconhecido")+(r.status===429?" (limite gratuito atingido; tenta mais tarde)":""));
+  return d.choices[0].message.content.trim();
+}
+function fotoDataUrl(inputId){
+  const f=document.getElementById(inputId)&&document.getElementById(inputId).files[0];
+  if(!f)return Promise.resolve(null);
+  return new Promise((res,rej)=>{const rd=new FileReader();rd.onload=()=>res(rd.result);rd.onerror=rej;rd.readAsDataURL(f);});
+}
+window.mannotecIA={groq,fotoDataUrl};
+$i("iaBotao").onclick=async()=>{
+  const btn=$i("iaBotao");btn.disabled=true;const txt=btn.textContent;btn.textContent="IA a pensar…";
+  $i("iaErro").textContent="";
+  try{
+    const saida=await window.mannotecTarefaIA();
+    $i("iaResultado").textContent=saida;$i("iaResultado").hidden=false;$i("iaCopiar").hidden=false;
+    $i("iaResultado").scrollIntoView({behavior:"smooth"});
+  }catch(e){$i("iaErro").textContent=e.message;}
+  btn.disabled=false;btn.textContent=txt;
+};
+$i("iaCopiar").onclick=async e=>{
+  try{await navigator.clipboard.writeText($i("iaResultado").textContent);e.target.textContent="Copiado ✓";setTimeout(()=>e.target.textContent="Copiar resultado da IA",2000);}catch(_){}
+};
+})();
 </script>
 </body>
 </html>
