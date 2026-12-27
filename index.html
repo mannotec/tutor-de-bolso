@@ -67,8 +67,8 @@ footer{color:var(--mut);text-align:center;padding:8px 16px 28px;font-size:14px}
 
 <section class="card" id="iaCard">
 <h2 style="margin-top:0">IA de verdade</h2>
-<p class="hint">Este produto usa <strong>Gemini</strong> (modelo gemini-2.5-flash), para não sobrecarregar uma só chave. A chave fica guardada só neste aparelho. Sem chave, o núcleo local continua a funcionar.</p>
-<label for="iaChave">Chave Gemini</label>
+<p class="hint">Este produto usa <strong>Kilo (grátis, sem chave)</strong> (modelo nvidia/nemotron-3.5-super-vl:free), para não sobrecarregar uma só chave. A chave fica guardada só neste aparelho. Sem chave, o núcleo local continua a funcionar.</p>
+<label for="iaChave">Chave Kilo (grátis, sem chave)</label>
 <input id="iaChave" type="password" autocomplete="off" placeholder="Cola a tua chave uma vez">
 <div class="row" style="margin-top:12px">
 <button id="iaGuardar" class="sec">Guardar chave neste aparelho</button>
@@ -127,10 +127,11 @@ window.mannotecTarefaIA=async()=>{
 
 <script>
 (function(){
-const PROVEDOR="gemini",MODELO="gemini-2.5-flash",MODELO_VISAO="gemini-2.5-flash";
+const PROVEDOR="kilo",MODELO="nvidia/nemotron-3.5-super-vl:free",MODELO_VISAO="nvidia/nemotron-3.5-super-vl:free";
 const ENDPOINTS={groq:"https://api.groq.com/openai/v1/chat/completions",
   openrouter:"https://openrouter.ai/api/v1/chat/completions",
-  gemini:"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"};
+  gemini:"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+  kilo:"https://api.kilo.ai/api/gateway/chat/completions"};
 const $i=id=>document.getElementById(id);
 const chaveLS="mannotec_"+PROVEDOR+"_key";
 const guardada=localStorage.getItem(chaveLS)||"";
@@ -144,12 +145,12 @@ $i("iaGuardar").onclick=()=>{
 };
 async function ia(prompt,imagemDataUrl){
   const k=($i("iaChave").value.trim()||localStorage.getItem(chaveLS)||"");
-  if(!k)throw new Error("Falta a chave "+PROVEDOR+". Cola-a acima — fica só neste aparelho.");
+  if(!k&&PROVEDOR!=="kilo")throw new Error("Falta a chave "+PROVEDOR+". Cola-a acima — fica só neste aparelho.");
   localStorage.setItem(chaveLS,k);
   const conteudo=imagemDataUrl?[{type:"text",text:prompt},{type:"image_url",image_url:{url:imagemDataUrl}}]:prompt;
   const r=await fetch(ENDPOINTS[PROVEDOR],{
     method:"POST",
-    headers:{"Content-Type":"application/json","Authorization":"Bearer "+k},
+    headers:Object.assign({"Content-Type":"application/json"},k?{"Authorization":"Bearer "+k}:{}),
     body:JSON.stringify({model:imagemDataUrl?MODELO_VISAO:MODELO,
       messages:[{role:"system",content:"Responde em português. Nunca inventes factos, preços, datas ou qualificações: usa só os dados fornecidos e assinala o que falta."},
                 {role:"user",content:conteudo}],temperature:0.4})
